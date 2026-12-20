@@ -11,19 +11,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: '24'
           cache: 'npm'
 
       - name: Setup Java 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
       - name: Install dependencies
         run: npm ci
@@ -44,7 +44,7 @@ jobs:
 
       - name: Lint & build web bundle
         run: |
-          npx --yes oxlint src shared
+          npx oxlint src shared
           npm run build
 
       - name: Sync Capacitor Android
@@ -58,7 +58,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: EduPanda-Assign-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
