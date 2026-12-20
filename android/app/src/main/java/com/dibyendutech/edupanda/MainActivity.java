@@ -5,8 +5,11 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import com.google.firebase.messaging.FirebaseMessaging;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -35,9 +38,27 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
         createNotificationChannel();
         requestNotificationPermissionIfNeeded();
+        initFirebaseMessaging();
         if (this.bridge != null && this.bridge.getWebView() != null) {
             this.bridge.getWebView().addJavascriptInterface(new NativeFileSaver(), "AndroidSaver");
             this.bridge.getWebView().addJavascriptInterface(new NativeNotifier(), "AndroidNotifier");
+        }
+    }
+
+    private void initFirebaseMessaging() {
+        try {
+            FirebaseMessaging.getInstance().subscribeToTopic("all_users");
+            FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                if (task.isSuccessful() && task.getResult() != null) {
+                    SharedPreferences prefs = getSharedPreferences(
+                        EduPandaMessagingService.PREFS_NAME,
+                        Context.MODE_PRIVATE
+                    );
+                    prefs.edit().putString(EduPandaMessagingService.KEY_TOKEN, task.getResult()).apply();
+                }
+            });
+        } catch (Exception ignored) {
+            // Safe when running without Play Services
         }
     }
 
@@ -79,6 +100,15 @@ public class MainActivity extends BridgeActivity {
                 ) == PackageManager.PERMISSION_GRANTED;
             }
             return NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled();
+        }
+
+        @JavascriptInterface
+        public String getFcmToken() {
+            SharedPreferences prefs = getSharedPreferences(
+                EduPandaMessagingService.PREFS_NAME,
+                Context.MODE_PRIVATE
+            );
+            return prefs.getString(EduPandaMessagingService.KEY_TOKEN, "");
         }
 
         @JavascriptInterface

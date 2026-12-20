@@ -4,7 +4,16 @@ import type { StoredUserSession } from '../config/access';
 interface AndroidNotifierBridge {
   hasPermission(): boolean;
   requestPermission(): void;
+  getFcmToken?(): string;
   showNotification(notifId: string, title: string, message: string): boolean;
+}
+
+export function getNativeFcmToken(): string {
+  try {
+    return window.AndroidNotifier?.getFcmToken?.() || '';
+  } catch {
+    return '';
+  }
 }
 
 declare global {

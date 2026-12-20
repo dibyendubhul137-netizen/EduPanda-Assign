@@ -14,7 +14,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { TelegramJoinPopup } from './components/TelegramJoinPopup';
 import { WaitingScreen } from './components/WaitingScreen';
 import { APP_BRAND } from './config/access';
-import { buildAutoExpiryReminders, showNativeTrayNotifications } from './services/nativeNotify';
+import { buildAutoExpiryReminders, getNativeFcmToken, showNativeTrayNotifications } from './services/nativeNotify';
 import { listDnaProfiles, loadProfilesSync } from './services/handwritingDnaStore';
 import type { HandwritingDnaProfile } from './types/handwritingDna';
 import type {
@@ -62,6 +62,7 @@ import {
   redeemUpgradeKey,
   submitAccessRequest,
   subscribeSync,
+  syncUserFcmToken,
   updateUserNotificationPrefs,
   verifyAndConsumeQuota,
   verifyUserAccess,
@@ -542,6 +543,11 @@ export function App() {
         }),
     );
     if (merged.length > 0) showNativeTrayNotifications(merged);
+    const tok = getNativeFcmToken();
+    if (tok) {
+      const reqId = `${session.mobile.replace(/\D/g, '').slice(-12)}_${session.deviceUid.replace(/[^A-Z0-9]/gi, '').slice(0, 12).toUpperCase()}`;
+      void syncUserFcmToken(reqId, tok);
+    }
   }, [notifications, clearedNotifIds, notifPrefs, session]);
 
   if (showSplash) return <SplashScreen onDone={() => setShowSplash(false)} />;

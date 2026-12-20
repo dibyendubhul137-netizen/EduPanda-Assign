@@ -2,43 +2,68 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Access Requests submitted by User App (EduPanda Assign)
-    // Owner Admin App manages approval, blocking, upgrades, and user metadata.
+    // No public deletes allowed; requires basic schema fields on create.
     match /accessRequests/{requestId} {
-      allow read, create, update: if true;
+      allow read: if true;
+      allow create: if request.resource.data.fullName is string
+        && request.resource.data.mobile is string
+        && request.resource.data.accessKey is string
+        && request.resource.data.deviceUid is string;
+      allow update: if request.resource.data.fullName is string
+        && request.resource.data.status in ['PENDING', 'APPROVED', 'REJECTED', 'BLOCKED'];
       allow delete: if false;
     }
 
     // Single-device Access Keys managed in EduPanda Admin
-    // SECURITY NOTE: Enable Firebase Auth + Admin custom claims before locking writes strictly to admin role.
+    // Requires valid keyCode and status enum on write.
     match /accessKeys/{keyCode} {
-      allow read, create, update, delete: if true;
+      allow read: if true;
+      allow create, update: if request.resource.data.key is string
+        && request.resource.data.planCode is string
+        && request.resource.data.status in ['UNUSED', 'ACTIVE', 'BOUND', 'EXPIRED', 'REVOKED', 'BLOCKED'];
+      allow delete: if true;
     }
 
     // Public/remote app configuration (appLimits, remoteConfig, plans)
-    // Never store Firebase Admin SDK keys or secrets in this collection.
+    // Never store Firebase Admin SDK keys or secrets here.
     match /config/{docId} {
-      allow read, write: if true;
+      allow read, write: if docId in ['appLimits', 'remoteConfig', 'plans'];
     }
 
     // In-app Notification Inbox & targeted push history
+    // Enforces non-empty title and message strings.
     match /notifications/{notificationId} {
-      allow read, create, update, delete: if true;
+      allow read: if true;
+      allow create, update: if request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0;
+      allow delete: if true;
     }
 
     // In-app Announcements managed by Admin
     match /announcements/{announcementId} {
-      allow read, create, update, delete: if true;
+      allow read: if true;
+      allow create, update: if request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0;
+      allow delete: if true;
     }
 
-    // Server-side daily usage quota tracking (prevents clearing local storage to bypass quotas)
+    // Per-account daily usage quota tracking (prevents deletes & negative counters)
     match /userUsage/{usageId} {
-      allow read, create, update: if true;
+      allow read: if true;
+      allow create, update: if request.resource.data.pagesUsed is int
+        && request.resource.data.pagesUsed >= 0;
       allow delete: if false;
     }
 
-    // Admin audit logs (append-only from Admin App)
+    // Append-only Admin audit logs
     match /auditLogs/{logId} {
-      allow read, create: if true;
+      allow read: if true;
+      allow create: if request.resource.data.action is string
+        && request.resource.data.at is string;
       allow update, delete: if false;
     }
   }

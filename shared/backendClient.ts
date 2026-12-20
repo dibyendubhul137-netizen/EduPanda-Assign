@@ -1312,6 +1312,18 @@ export async function updateUserNotificationPrefs(
   }
 }
 
+export async function syncUserFcmToken(requestId: string, fcmToken: string): Promise<void> {
+  if (!requestId || !fcmToken || !isFirebaseConfigured()) return;
+  try {
+    const req = await fsGetDoc<AccessRequestRecord>('accessRequests', requestId);
+    if (req && req.fcmToken !== fcmToken) {
+      await fsSetDoc('accessRequests', requestId, { ...req, fcmToken });
+    }
+  } catch {
+    // ignore offline
+  }
+}
+
 /* ======================================================================
    USER ACCESS SUBMISSION, RECOVERY & STRICT SINGLE-DEVICE LOCK
    ====================================================================== */

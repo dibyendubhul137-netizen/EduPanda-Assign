@@ -2,6 +2,8 @@
 admin-app/
 shared/firebaseConfig.js
 shared/.local-demo-db.json
+android/app/google-services.json
+admin-app/android/app/google-services.json
 backups/
 keystores/
 *.jks
