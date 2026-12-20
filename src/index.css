@@ -6,18 +6,18 @@
 }
 
 :root {
-  --bg-top: #fff1f2;
+  --bg-top: #faf7f6;
   --bg-mid: #ffffff;
-  --bg-bottom: #fef2f2;
-  --glass-bg: rgba(255, 255, 255, 0.78);
-  --glass-bg-strong: rgba(255, 255, 255, 0.92);
-  --glass-border: rgba(220, 38, 38, 0.16);
-  --glass-shadow: 0 10px 30px rgba(185, 28, 28, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --bg-bottom: #f6f2f1;
+  --glass-bg: rgba(255, 255, 255, 0.92);
+  --glass-bg-strong: rgba(255, 255, 255, 0.97);
+  --glass-border: rgba(127, 29, 29, 0.08);
+  --glass-shadow: 0 8px 24px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(127, 29, 29, 0.04);
 
   --brand-red: #dc2626;
-  --brand-red-dark: #b91c1c;
-  --brand-ruby: #7f1d1d;
-  --brand-red-soft: rgba(220, 38, 38, 0.1);
+  --brand-red-dark: #991b1b;
+  --brand-ruby: #5c1118;
+  --brand-red-soft: rgba(220, 38, 38, 0.08);
   --ink: #111827;
   --ink-secondary: #4b5563;
   --ink-muted: #6b7280;
@@ -77,6 +77,21 @@ body,
 .hw-kalam { font-family: "Kalam", cursive; }
 .hw-patrick { font-family: "Patrick Hand", cursive; }
 .hw-grace { font-family: "Covered By Your Grace", cursive; }
+.hw-caveat { font-family: "Caveat", cursive; }
+.hw-indie { font-family: "Indie Flower", cursive; }
+.hw-cedarville { font-family: "Cedarville Cursive", cursive; }
+.hw-gloria { font-family: "Gloria Hallelujah", cursive; }
+.hw-dancing { font-family: "Dancing Script", cursive; }
+.hw-satisfy { font-family: "Satisfy", cursive; }
+.hw-bengali { font-family: "Hind Siliguri", "Noto Sans Bengali", sans-serif; }
+.hw-hindi { font-family: "Noto Sans Devanagari", "Kalam", sans-serif; }
+
+/* Modal scroll containment & anti-leakage rules */
+.modal-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
 
 /* Safe-area spacing for Android 15/16 edge-to-edge */
 .pt-safe-top {

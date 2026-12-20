@@ -15,6 +15,7 @@ interface FrontPageBuilderProps {
   defaultCourse: string;
   defaultRoll: string;
   chapters?: Array<{ title: string; body: string }>;
+  onAuthorizeQuota?: (pagesNeeded: number, label: string) => Promise<boolean>;
   onToast: (msg: string) => void;
 }
 
@@ -34,6 +35,7 @@ export function FrontPageBuilder({
   defaultCourse,
   defaultRoll,
   chapters,
+  onAuthorizeQuota,
   onToast,
 }: FrontPageBuilderProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -95,6 +97,17 @@ export function FrontPageBuilder({
   const run = async (type: 'pdf' | 'png' | 'report') => {
     setBusy(type);
     try {
+      const pagesCost = type === 'report' ? Math.max(2, chapters?.length || 2) : 1;
+      if (onAuthorizeQuota) {
+        const label =
+          type === 'report'
+            ? 'University Report PDF'
+            : type === 'pdf'
+              ? 'Front Page PDF'
+              : 'Front Page PNG';
+        const ok = await onAuthorizeQuota(pagesCost, label);
+        if (!ok) return;
+      }
       if (type === 'pdf') {
         await exportFrontPagePdf(form);
         onToast('Front page PDF saved!');

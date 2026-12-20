@@ -5,7 +5,7 @@ export const APP_BRAND = {
   appName: 'EduPanda Assign',
   shortName: 'EduPanda',
   company: 'DIBYENDU TECH',
-  version: '3.1.0',
+  version: '3.2.0',
   // Cache-busted references to RED & WHITE logo and Panda Mascot
   logoPath: './assets/logo.png?v=20261220r',
   mascotPath: './assets/panda-mascot.png?v=20261220r',
@@ -75,14 +75,16 @@ export function saveUserSession(session: StoredUserSession | null): void {
   }
 }
 
-function getUsageStorageKey(accessKey?: string): string {
-  const clean = (accessKey || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-  return clean ? `${DAILY_USAGE_KEY}.${clean}` : DAILY_USAGE_KEY;
+function getUsageStorageKey(accessKey?: string, mobile?: string): string {
+  const cleanKey = (accessKey || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  const cleanMobile = (mobile || '').replace(/\D/g, '').slice(-12);
+  if (cleanKey && cleanMobile) return `${DAILY_USAGE_KEY}.${cleanMobile}_${cleanKey}`;
+  return cleanKey ? `${DAILY_USAGE_KEY}.${cleanKey}` : `${DAILY_USAGE_KEY}.anon`;
 }
 
-export function loadDailyUsage(accessKey?: string): DailyUsageState {
+export function loadDailyUsage(accessKey?: string, mobile?: string): DailyUsageState {
   const today = getTodayStamp();
-  const key = getUsageStorageKey(accessKey);
+  const key = getUsageStorageKey(accessKey, mobile);
   try {
     const raw = localStorage.getItem(key);
     if (raw) {
@@ -97,13 +99,13 @@ export function loadDailyUsage(accessKey?: string): DailyUsageState {
   return fresh;
 }
 
-export function recordDailyUsage(pagesCount: number, accessKey?: string): DailyUsageState {
-  const key = getUsageStorageKey(accessKey);
-  const curr = loadDailyUsage(accessKey);
+export function recordDailyUsage(pagesCount: number, accessKey?: string, mobile?: string): DailyUsageState {
+  const key = getUsageStorageKey(accessKey, mobile);
+  const curr = loadDailyUsage(accessKey, mobile);
   const next: DailyUsageState = {
     dateStamp: getTodayStamp(),
     assignmentsUsed: curr.assignmentsUsed + 1,
-    pagesUsed: curr.pagesUsed + Math.max(0, pagesCount),
+    pagesUsed: Math.max(0, curr.pagesUsed + pagesCount),
   };
   localStorage.setItem(key, JSON.stringify(next));
   return next;

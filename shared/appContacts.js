@@ -17,11 +17,12 @@ export const OWNER_CONTACTS = {
 export const KEY_PLAN_CATALOG = {
   ENTRY_100: {
     id: 'ENTRY_100',
-    label: '₹100 Entry Access',
+    label: '₹100 Entry Access (14 Days)',
     priceLabel: '₹100',
-    durationDays: 0, // 0 = Entry base (no 30-day expiry)
+    durationDays: 14,
     dailyPageQuota: 6,
     dailyAssignmentQuota: 3,
+    maxPagesPerDoc: 8,
     allowDiagrams: true,
     allowCoverArt: true,
     prefix: 'EPE',

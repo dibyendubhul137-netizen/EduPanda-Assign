@@ -37,18 +37,27 @@ export function LibraryScreen({
   onToast,
 }: LibraryScreenProps) {
   const [query, setQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'handwritten' | 'presentation' | 'blank-sheet'>('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'title'>('newest');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
 
-  const filtered = library.filter((item) => {
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      item.title.toLowerCase().includes(q) ||
-      item.subject.toLowerCase().includes(q) ||
-      item.mode.toLowerCase().includes(q)
-    );
-  });
+  const filtered = library
+    .filter((item) => {
+      if (typeFilter !== 'all' && item.mode !== typeFilter) return false;
+      const q = query.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.subject.toLowerCase().includes(q) ||
+        item.mode.toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => {
+      if (sortBy === 'title') return a.title.localeCompare(b.title);
+      if (sortBy === 'oldest') return a.updatedAt.localeCompare(b.updatedAt);
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
 
   const handleExport = async (doc: SavedDocument) => {
     if (doc.mode === 'handwritten') await exportCombinedPdf(doc);
@@ -85,6 +94,39 @@ export function LibraryScreen({
           placeholder="Search saved assignments, slides, subjects…"
           className="w-full pl-10 pr-4 py-2.5 rounded-2xl glass border border-red-100 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-red-500/30"
         />
+      </div>
+
+      {/* Filter & Sort */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex gap-1 overflow-x-auto no-scrollbar">
+          {(
+            [
+              { id: 'all', label: 'All' },
+              { id: 'handwritten', label: 'Handwritten' },
+              { id: 'presentation', label: 'Slides' },
+              { id: 'blank-sheet', label: 'Sheet' },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              onClick={() => setTypeFilter(f.id)}
+              className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                typeFilter === f.id ? 'bg-[#7f1d1d] text-white' : 'bg-white text-slate-600'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as 'newest' | 'oldest' | 'title')}
+          className="shrink-0 px-2 py-1 rounded-xl bg-white text-[11px] font-bold text-[#5c1118] border border-stone-200"
+        >
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+          <option value="title">A–Z</option>
+        </select>
       </div>
 
       {filtered.length === 0 ? (

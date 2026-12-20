@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { loadDnaGlyphPack } from '../services/handwritingDnaRenderer';
+import { loadProfilesSync } from '../services/handwritingDnaStore';
 import {
   ensureHandwritingFontsLoaded,
   loadDiagramImage,
@@ -21,6 +23,7 @@ interface SheetCanvasPreviewProps {
     | 'photoFeel'
     | 'sheetLayout'
     | 'highlightKeywords'
+    | 'dnaProfileId'
   >;
   className?: string;
 }
@@ -39,14 +42,19 @@ export function SheetCanvasPreview({ page, doc, className = '' }: SheetCanvasPre
     photoFeel,
     sheetLayout,
     highlightKeywords,
+    dnaProfileId,
   } = doc;
 
   useEffect(() => {
     let cancelled = false;
     const draw = async () => {
-      const [, diagImg] = await Promise.all([
+      const dnaProfile = dnaProfileId
+        ? loadProfilesSync().find((p) => p.id === dnaProfileId)
+        : undefined;
+      const [, diagImg, dnaPack] = await Promise.all([
         ensureHandwritingFontsLoaded(fontId),
         loadDiagramImage(page.diagramImageUrl),
+        dnaProfile ? loadDnaGlyphPack(dnaProfile) : Promise.resolve(null),
       ]);
       if (cancelled || !canvasRef.current) return;
       renderHandwrittenPageToCanvas(
@@ -64,8 +72,10 @@ export function SheetCanvasPreview({ page, doc, className = '' }: SheetCanvasPre
           photoFeel,
           sheetLayout,
           highlightKeywords,
+          dnaProfileId,
         },
         diagImg,
+        dnaPack,
       );
     };
     void draw();
@@ -85,6 +95,7 @@ export function SheetCanvasPreview({ page, doc, className = '' }: SheetCanvasPre
     photoFeel,
     sheetLayout,
     highlightKeywords,
+    dnaProfileId,
   ]);
 
   return (

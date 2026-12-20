@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import {
   ArrowRight,
+  Bell,
+  BookOpen,
   Crown,
   FileText,
   GraduationCap,
+  Megaphone,
   PenTool,
   Presentation,
   School,
-  ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
-import { KEY_PLAN_CATALOG } from '../../shared/appContacts.js';
+import type { AnnouncementRecord, PlanCode, PlanConfig, RemoteAppConfig } from '../../shared/types';
 import { APP_BRAND, getEffectiveQuota } from '../config/access';
 import type { DailyUsageState, StoredUserSession } from '../config/access';
 import {
@@ -20,6 +23,7 @@ import {
 } from '../data/educationCatalog';
 import type { CollegeCategoryId } from '../data/educationCatalog';
 import type { GeneratorMode, SavedDocument } from '../types';
+import { AdBannerSlot } from './AdBannerSlot';
 
 export interface ExplorerSelection {
   track: 'school' | 'college';
@@ -34,6 +38,13 @@ interface HomeScreenProps {
   session: StoredUserSession;
   usage: DailyUsageState;
   library: SavedDocument[];
+  dnaProfileCount: number;
+  remoteConfig: RemoteAppConfig;
+  plans: Record<PlanCode, PlanConfig>;
+  announcements: AnnouncementRecord[];
+  unreadNotifCount: number;
+  onOpenNotifications: () => void;
+  onOpenDnaStudio: () => void;
   onLaunchSelection: (sel: ExplorerSelection) => void;
   onOpenLibrary: () => void;
   onOpenDoc: (doc: SavedDocument) => void;
@@ -44,15 +55,24 @@ export function HomeScreen({
   session,
   usage,
   library,
+  dnaProfileCount,
+  remoteConfig,
+  plans,
+  announcements,
+  unreadNotifCount,
+  onOpenNotifications,
+  onOpenDnaStudio,
   onLaunchSelection,
   onOpenLibrary,
   onOpenDoc,
   onOpenUpgrade,
 }: HomeScreenProps) {
   const quota = getEffectiveQuota(session);
-  const plan = KEY_PLAN_CATALOG[session.planCode] || KEY_PLAN_CATALOG.ENTRY_100;
+  const plan = plans[session.planCode] || plans.ENTRY_100;
   const remainingPages =
     quota.pageQuota >= 999 ? 'Unlimited' : Math.max(0, quota.pageQuota - usage.pagesUsed);
+  const activeAnnouncement =
+    announcements.find((a) => a.active && a.pinned) || announcements.find((a) => a.active);
 
   const [browseTrack, setBrowseTrack] = useState<'school' | 'college'>('school');
   const [selectedClassId, setSelectedClassId] = useState<string>('Class 10');
@@ -65,87 +85,161 @@ export function HomeScreen({
     categoryCourses.find((c) => c.id === selectedCourseId) || categoryCourses[0] || COLLEGE_COURSES[0];
 
   return (
-    <div className="max-w-2xl mx-auto px-4 pt-safe-top pb-28 space-y-5 animate-view-in">
-      {/* Minimal Glass Header */}
+    <div className="max-w-2xl mx-auto px-4 pt-safe-top pb-28 space-y-4">
+      {/* Clean Header */}
       <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-[14px] glass-strong p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-            <img src={APP_BRAND.logoPath} alt={APP_BRAND.appName} className="w-full h-full object-cover rounded-[12px]" />
-          </div>
-          <div>
-            <div className="text-[16px] font-extrabold text-[#7f1d1d] leading-tight">{APP_BRAND.appName}</div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#dc2626]">{APP_BRAND.company}</div>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src={APP_BRAND.logoPath}
+            alt={APP_BRAND.appName}
+            className="w-10 h-10 rounded-[14px] object-cover shadow-sm shrink-0 bg-white"
+          />
+          <div className="min-w-0">
+            <div className="text-[16px] font-extrabold text-[#5c1118] leading-tight truncate">
+              {APP_BRAND.appName}
+            </div>
+            <div className="text-[10.5px] font-semibold text-slate-500 truncate">
+              {quota.pageQuota >= 999
+                ? 'Unlimited pages today'
+                : `${remainingPages} / ${quota.pageQuota} pages left today`}
+            </div>
           </div>
         </div>
 
-        <button onClick={onOpenUpgrade} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full glass-pill text-[11.5px] font-bold text-[#7f1d1d] cursor-pointer">
-          <Crown className={`w-3.5 h-3.5 ${quota.pageQuota >= 999 ? 'text-amber-500' : 'text-[#dc2626]'}`} />
-          <span>{plan.priceLabel}</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={onOpenNotifications}
+            aria-label="Open notifications"
+            className="relative w-9 h-9 rounded-full bg-white shadow-sm border border-stone-200/80 flex items-center justify-center text-[#5c1118] cursor-pointer"
+          >
+            <Bell className="w-4 h-4" />
+            {unreadNotifCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#dc2626] text-white text-[9.5px] font-extrabold flex items-center justify-center">
+                {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={onOpenUpgrade}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-white shadow-sm border border-stone-200/80 text-[11.5px] font-bold text-[#5c1118] cursor-pointer"
+          >
+            <Crown className={`w-3.5 h-3.5 ${quota.pageQuota >= 999 ? 'text-amber-500' : 'text-[#991b1b]'}`} />
+            <span>{plan.priceLabel}</span>
+          </button>
+        </div>
       </header>
 
-      {/* Compact Mascot Hero */}
-      <section className="glass rounded-[28px] p-4 sm:p-5 flex items-center gap-3 relative overflow-hidden">
-        <div className="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-red-400/15 blur-2xl pointer-events-none" />
-        <div className="flex-1 min-w-0 relative">
-          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-50 text-[#dc2626] text-[10.5px] font-bold border border-red-100">
-            <ShieldCheck className="w-3 h-3" /> Zero Logo Output
+      {/* Optional Remote Announcement */}
+      {(remoteConfig.announcementBanner || remoteConfig.updateNotice || activeAnnouncement) && (
+        <div className="rounded-2xl bg-red-50/90 px-3.5 py-2.5 flex items-start gap-2 text-[12px] text-[#5c1118]">
+          <Megaphone className="w-4 h-4 text-[#dc2626] shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            {activeAnnouncement ? (
+              <>
+                <span className="font-bold">{activeAnnouncement.title}: </span>
+                <span className="text-slate-600">{activeAnnouncement.body}</span>
+              </>
+            ) : (
+              <span>{remoteConfig.announcementBanner || remoteConfig.updateNotice}</span>
+            )}
           </div>
-          <h2 className="mt-2 text-[20px] font-extrabold text-[#7f1d1d] leading-tight">
-            Pick your class &amp; subject.
-          </h2>
-          <p className="mt-1 text-[12.5px] text-slate-600">
-            {quota.pageQuota >= 999 ? 'Unlimited daily pages.' : `${remainingPages}/${quota.pageQuota} pages left today.`}
-          </p>
-          {quota.pageQuota < 999 && (
-            <div className="mt-2 h-1.5 w-full max-w-[180px] rounded-full bg-red-100 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#dc2626] to-[#991b1b] transition-all duration-300"
-                style={{
-                  width: `${Math.max(4, Math.min(100, (Number(remainingPages) / quota.pageQuota) * 100))}%`,
-                }}
-              />
+        </div>
+      )}
+
+      {/* Primary Quick Tools Grid (2×2 clean layout — no crowding) */}
+      <section className="grid grid-cols-2 gap-2.5">
+        <button
+          onClick={() => onLaunchSelection({ track: browseTrack, mode: 'handwritten' })}
+          className="rounded-[24px] bg-gradient-to-br from-[#5c1118] to-[#991b1b] p-4 text-left text-white shadow-md flex flex-col justify-between min-h-[108px] cursor-pointer active:scale-[0.98] transition-transform"
+        >
+          <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+            <PenTool className="w-4.5 h-4.5" />
+          </div>
+          <div className="mt-3">
+            <div className="text-[14.5px] font-extrabold leading-tight">Handwritten</div>
+            <div className="text-[11px] text-red-100 mt-0.5">Assignments &amp; Projects</div>
+          </div>
+        </button>
+
+        <button
+          onClick={onOpenDnaStudio}
+          className="rounded-[24px] bg-white p-4 text-left shadow-sm border border-stone-200/70 flex flex-col justify-between min-h-[108px] cursor-pointer active:scale-[0.98] transition-transform"
+        >
+          <div className="w-9 h-9 rounded-xl bg-red-50 text-[#991b1b] flex items-center justify-center">
+            <Sparkles className="w-4.5 h-4.5" />
+          </div>
+          <div className="mt-3">
+            <div className="text-[14.5px] font-extrabold text-[#5c1118] leading-tight">Handwriting DNA</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              {dnaProfileCount > 0 ? `${dnaProfileCount} saved profile${dnaProfileCount === 1 ? '' : 's'}` : 'Upload your samples'}
             </div>
-          )}
-        </div>
-        <div className="w-24 h-24 rounded-3xl bg-white p-1 shadow-sm border border-red-100 shrink-0 overflow-hidden">
-          <img src={APP_BRAND.mascotPath} alt="EduPanda Mascot" className="w-full h-full object-contain animate-float-soft select-none" />
-        </div>
+          </div>
+        </button>
+
+        <button
+          onClick={() => onLaunchSelection({ track: browseTrack, mode: 'presentation' })}
+          className="rounded-[22px] bg-white p-3.5 text-left shadow-sm border border-stone-200/70 flex items-center gap-3 cursor-pointer active:scale-[0.98] transition-transform"
+        >
+          <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#be123c] flex items-center justify-center shrink-0">
+            <Presentation className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[13px] font-extrabold text-[#5c1118]">PPT Outline</div>
+            <div className="text-[10.5px] text-slate-500">Clean .PPTX</div>
+          </div>
+        </button>
+
+        <button
+          onClick={() => onLaunchSelection({ track: browseTrack, mode: 'blank-sheet' })}
+          className="rounded-[22px] bg-white p-3.5 text-left shadow-sm border border-stone-200/70 flex items-center gap-3 cursor-pointer active:scale-[0.98] transition-transform"
+        >
+          <div className="w-9 h-9 rounded-xl bg-stone-100 text-[#5c1118] flex items-center justify-center shrink-0">
+            <FileText className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[13px] font-extrabold text-[#5c1118]">Front Page</div>
+            <div className="text-[10.5px] text-slate-500">8 Cover Designs</div>
+          </div>
+        </button>
       </section>
 
-      {/* Full Class-Wise & Course-Wise Explorer */}
-      <section className="glass rounded-[26px] p-4 space-y-3.5">
-        <div className="grid grid-cols-2 gap-1.5 bg-red-50/80 p-1 rounded-2xl border border-red-100">
-          <button
-            onClick={() => setBrowseTrack('school')}
-            className={`py-2 rounded-xl text-[12.5px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-              browseTrack === 'school' ? 'bg-gradient-to-r from-[#dc2626] to-[#b91c1c] text-white shadow-sm' : 'text-slate-600'
-            }`}
-          >
-            <School className="w-4 h-4" /> School (Class-wise)
-          </button>
-          <button
-            onClick={() => setBrowseTrack('college')}
-            className={`py-2 rounded-xl text-[12.5px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-              browseTrack === 'college' ? 'bg-[#7f1d1d] text-white shadow-sm' : 'text-slate-600'
-            }`}
-          >
-            <GraduationCap className="w-4 h-4" /> College (Govt.)
-          </button>
+      {/* Class / Course Explorer */}
+      <section className="bg-white rounded-[26px] p-4 shadow-sm border border-stone-200/60 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-[#5c1118]">
+            <BookOpen className="w-4 h-4 text-[#991b1b]" /> Quick Start by Subject
+          </div>
+          <div className="flex bg-stone-100 p-0.5 rounded-xl text-[11px] font-bold">
+            <button
+              onClick={() => setBrowseTrack('school')}
+              className={`px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer ${
+                browseTrack === 'school' ? 'bg-white text-[#5c1118] shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              <School className="w-3 h-3" /> School
+            </button>
+            <button
+              onClick={() => setBrowseTrack('college')}
+              className={`px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer ${
+                browseTrack === 'college' ? 'bg-white text-[#5c1118] shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              <GraduationCap className="w-3 h-3" /> College
+            </button>
+          </div>
         </div>
 
         {browseTrack === 'school' ? (
-          <div className="space-y-3">
-            {/* Individual Classes (Class 6..12) */}
+          <div className="space-y-2.5">
             <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {SCHOOL_CLASSES.map((cls) => (
                 <button
                   key={cls.id}
                   onClick={() => setSelectedClassId(cls.id)}
-                  className={`shrink-0 px-3 py-1.5 rounded-full text-[11.5px] font-bold border cursor-pointer transition-all ${
+                  className={`shrink-0 px-3 py-1.5 rounded-full text-[11.5px] font-bold cursor-pointer ${
                     selectedClassId === cls.id
-                      ? 'bg-[#dc2626] text-white border-[#dc2626] shadow-sm'
-                      : 'bg-white border-red-100 text-[#7f1d1d]'
+                      ? 'bg-[#991b1b] text-white'
+                      : 'bg-stone-100 text-slate-600'
                   }`}
                 >
                   {cls.shortLabel}
@@ -153,39 +247,32 @@ export function HomeScreen({
               ))}
             </div>
 
-            {/* Subject Grid for Selected Class */}
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2 px-0.5">
-                {activeSchoolClass.label} — Select Subject
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {activeSchoolClass.subjects.map((subj) => (
-                  <button
-                    key={subj}
-                    onClick={() =>
-                      onLaunchSelection({
-                        track: 'school',
-                        mode: 'handwritten',
-                        classOrCourseId: activeSchoolClass.id,
-                        subject: subj,
-                      })
-                    }
-                    className="px-3 py-2.5 rounded-2xl bg-white border border-red-100 hover:border-[#dc2626] text-left flex items-center justify-between gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
-                  >
-                    <span className="text-[12px] font-bold text-[#7f1d1d] leading-snug line-clamp-2">{subj}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#dc2626] shrink-0" />
-                  </button>
-                ))}
-              </div>
+            <div className="grid grid-cols-2 gap-2">
+              {activeSchoolClass.subjects.slice(0, 6).map((subj) => (
+                <button
+                  key={subj}
+                  onClick={() =>
+                    onLaunchSelection({
+                      track: 'school',
+                      mode: 'handwritten',
+                      classOrCourseId: activeSchoolClass.id,
+                      subject: subj,
+                    })
+                  }
+                  className="px-3 py-2.5 rounded-2xl bg-[#faf7f6] hover:bg-red-50 text-left flex items-center justify-between gap-1.5 cursor-pointer"
+                >
+                  <span className="text-[12px] font-bold text-[#5c1118] line-clamp-1">{subj}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#991b1b] shrink-0" />
+                </button>
+              ))}
             </div>
 
-            {/* Ready School Projects */}
-            <div className="pt-2 border-t border-red-100">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#dc2626] mb-2 px-0.5">
-                Ready School Projects ({activeSchoolClass.shortLabel})
-              </div>
-              <div className="space-y-1.5">
-                {getSchoolProjectsForClass(activeSchoolClass.id).map((proj) => (
+            {getSchoolProjectsForClass(activeSchoolClass.id).length > 0 && (
+              <div className="pt-1.5 space-y-1.5">
+                <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 px-0.5">
+                  Popular Projects
+                </div>
+                {getSchoolProjectsForClass(activeSchoolClass.id).slice(0, 2).map((proj) => (
                   <button
                     key={proj.title}
                     onClick={() =>
@@ -198,21 +285,20 @@ export function HomeScreen({
                         taskType: 'project',
                       })
                     }
-                    className="w-full px-3 py-2 rounded-2xl bg-red-50/70 border border-red-100 hover:border-[#dc2626] text-left flex items-center justify-between gap-2 cursor-pointer"
+                    className="w-full px-3 py-2 rounded-2xl bg-red-50/60 text-left flex items-center justify-between gap-2 cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <div className="text-[12px] font-bold text-[#7f1d1d] truncate">{proj.title}</div>
-                      <div className="text-[10.5px] text-slate-500">{proj.subject} • Project File</div>
+                      <div className="text-[12px] font-bold text-[#5c1118] truncate">{proj.title}</div>
+                      <div className="text-[10.5px] text-slate-500">{proj.subject}</div>
                     </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#dc2626] shrink-0" />
+                    <ArrowRight className="w-3.5 h-3.5 text-[#991b1b] shrink-0" />
                   </button>
                 ))}
               </div>
-            </div>
+            )}
           </div>
         ) : (
-          <div className="space-y-3">
-            {/* College Categories */}
+          <div className="space-y-2.5">
             <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {COLLEGE_CATEGORIES.map((cat) => (
                 <button
@@ -222,10 +308,8 @@ export function HomeScreen({
                     const first = COLLEGE_COURSES.find((c) => c.category === cat);
                     if (first) setSelectedCourseId(first.id);
                   }}
-                  className={`shrink-0 px-3 py-1.5 rounded-full text-[11.5px] font-bold border cursor-pointer transition-all ${
-                    selectedCategory === cat
-                      ? 'bg-[#7f1d1d] text-white border-[#7f1d1d]'
-                      : 'bg-white border-red-100 text-[#7f1d1d]'
+                  className={`shrink-0 px-3 py-1.5 rounded-full text-[11.5px] font-bold cursor-pointer ${
+                    selectedCategory === cat ? 'bg-[#5c1118] text-white' : 'bg-stone-100 text-slate-600'
                   }`}
                 >
                   {cat}
@@ -233,16 +317,15 @@ export function HomeScreen({
               ))}
             </div>
 
-            {/* Courses inside Selected Category */}
             <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {categoryCourses.map((course) => (
                 <button
                   key={course.id}
                   onClick={() => setSelectedCourseId(course.id)}
-                  className={`shrink-0 px-3 py-1.5 rounded-xl text-[11.5px] font-bold border cursor-pointer ${
+                  className={`shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer ${
                     activeCourse.id === course.id
-                      ? 'bg-red-50 text-[#dc2626] border-[#dc2626]'
-                      : 'bg-white/80 border-red-100 text-slate-600'
+                      ? 'bg-red-50 text-[#991b1b]'
+                      : 'bg-stone-50 text-slate-500'
                   }`}
                 >
                   {course.shortLabel}
@@ -250,77 +333,60 @@ export function HomeScreen({
               ))}
             </div>
 
-            {/* Subject Grid for Selected Course */}
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2 px-0.5 truncate">
-                {activeCourse.label}
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {activeCourse.subjects.map((subj) => (
-                  <button
-                    key={subj}
-                    onClick={() =>
-                      onLaunchSelection({
-                        track: 'college',
-                        mode: 'handwritten',
-                        classOrCourseId: activeCourse.id,
-                        subject: subj,
-                      })
-                    }
-                    className="px-3 py-2.5 rounded-2xl bg-white border border-red-100 hover:border-[#dc2626] text-left flex items-center justify-between gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
-                  >
-                    <span className="text-[11.5px] font-bold text-[#7f1d1d] leading-snug line-clamp-2">{subj}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#dc2626] shrink-0" />
-                  </button>
-                ))}
-              </div>
+            <div className="grid grid-cols-2 gap-2">
+              {activeCourse.subjects.slice(0, 6).map((subj) => (
+                <button
+                  key={subj}
+                  onClick={() =>
+                    onLaunchSelection({
+                      track: 'college',
+                      mode: 'handwritten',
+                      classOrCourseId: activeCourse.id,
+                      subject: subj,
+                    })
+                  }
+                  className="px-3 py-2.5 rounded-2xl bg-[#faf7f6] hover:bg-red-50 text-left flex items-center justify-between gap-1.5 cursor-pointer"
+                >
+                  <span className="text-[11.5px] font-bold text-[#5c1118] line-clamp-1">{subj}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#991b1b] shrink-0" />
+                </button>
+              ))}
             </div>
           </div>
         )}
       </section>
 
-      {/* 3 Quick Tool Tiles */}
-      <section className="grid grid-cols-3 gap-2.5">
-        {[
-          { mode: 'handwritten' as GeneratorMode, label: 'Handwritten', sub: '8 Real Fonts', icon: PenTool, tone: 'bg-red-600/10 text-[#dc2626]' },
-          { mode: 'presentation' as GeneratorMode, label: 'PPT Outline', sub: 'Clean .PPTX', icon: Presentation, tone: 'bg-rose-600/10 text-[#be123c]' },
-          { mode: 'blank-sheet' as GeneratorMode, label: 'Front Page', sub: 'Floral Cover PDF', icon: FileText, tone: 'bg-red-900/10 text-[#7f1d1d]' },
-        ].map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.mode}
-              onClick={() => onLaunchSelection({ track: browseTrack, mode: item.mode })}
-              className="glass rounded-[22px] p-3 text-left hover:border-[#dc2626]/40 active:scale-[0.97] transition-all cursor-pointer"
-            >
-              <div className={`w-9 h-9 rounded-2xl flex items-center justify-center ${item.tone}`}>
-                <Icon className="w-4 h-4" />
-              </div>
-              <div className="mt-2.5 text-[12.5px] font-extrabold text-[#7f1d1d] leading-tight">{item.label}</div>
-              <div className="text-[10px] text-slate-500 mt-0.5">{item.sub}</div>
-            </button>
-          );
-        })}
-      </section>
+      {/* Non-intrusive Home-only Ad Banner Slot */}
+      <AdBannerSlot ads={remoteConfig.ads} planCode={session.planCode} />
 
-      {/* Recent Sheets */}
+      {/* Recent Sheets (Compact) */}
       {library.length > 0 && (
         <section className="space-y-2">
           <div className="flex items-center justify-between px-1">
-            <h3 className="text-[11.5px] font-bold uppercase tracking-wider text-slate-500">Recent</h3>
-            <button onClick={onOpenLibrary} className="text-[12px] font-bold text-[#dc2626] cursor-pointer">
-              View all ({library.length})
+            <h3 className="text-[11.5px] font-bold uppercase tracking-wider text-slate-500">
+              Recent Work
+            </h3>
+            <button onClick={onOpenLibrary} className="text-[12px] font-bold text-[#991b1b] cursor-pointer">
+              See all ({library.length})
             </button>
           </div>
           {library.slice(0, 2).map((doc) => (
-            <button key={doc.id} onClick={() => onOpenDoc(doc)} className="w-full glass rounded-[20px] p-3 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button
+              key={doc.id}
+              onClick={() => onOpenDoc(doc)}
+              className="w-full bg-white rounded-[20px] p-3 shadow-sm border border-stone-200/60 flex items-center justify-between gap-3 text-left cursor-pointer"
+            >
               <div className="min-w-0">
-                <div className="text-[13px] font-bold text-[#7f1d1d] truncate">{doc.title}</div>
+                <div className="text-[13px] font-bold text-[#5c1118] truncate">{doc.title}</div>
                 <div className="text-[11px] text-slate-500">
-                  {doc.mode === 'handwritten' ? `${doc.pages.length} pages` : doc.mode === 'presentation' ? `${doc.slides.length} slides` : 'Sheet'}
+                  {doc.mode === 'handwritten'
+                    ? `${doc.pages.length} pages`
+                    : doc.mode === 'presentation'
+                      ? `${doc.slides.length} slides`
+                      : 'Front page / sheet'}
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-[#dc2626] shrink-0" />
+              <ArrowRight className="w-4 h-4 text-[#991b1b] shrink-0" />
             </button>
           ))}
         </section>

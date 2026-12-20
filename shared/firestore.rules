@@ -2,20 +2,44 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Access Requests submitted by User App (EduPanda Assign)
-    // Owner Admin App approves/rejects/blocks/upgrades these records.
+    // Owner Admin App manages approval, blocking, upgrades, and user metadata.
     match /accessRequests/{requestId} {
       allow read, create, update: if true;
       allow delete: if false;
     }
 
-    // Single-device Access Keys generated in EduPanda Admin
+    // Single-device Access Keys managed in EduPanda Admin
+    // SECURITY NOTE: Enable Firebase Auth + Admin custom claims before locking writes strictly to admin role.
     match /accessKeys/{keyCode} {
       allow read, create, update, delete: if true;
     }
 
-    // Dynamic daily limits config
+    // Public/remote app configuration (appLimits, remoteConfig, plans)
+    // Never store Firebase Admin SDK keys or secrets in this collection.
     match /config/{docId} {
       allow read, write: if true;
+    }
+
+    // In-app Notification Inbox & targeted push history
+    match /notifications/{notificationId} {
+      allow read, create, update, delete: if true;
+    }
+
+    // In-app Announcements managed by Admin
+    match /announcements/{announcementId} {
+      allow read, create, update, delete: if true;
+    }
+
+    // Server-side daily usage quota tracking (prevents clearing local storage to bypass quotas)
+    match /userUsage/{usageId} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
+
+    // Admin audit logs (append-only from Admin App)
+    match /auditLogs/{logId} {
+      allow read, create: if true;
+      allow update, delete: if false;
     }
   }
 }

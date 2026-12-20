@@ -16,7 +16,15 @@ export type HandwritingFontId =
   | 'homemade'
   | 'kalam'
   | 'patrick'
-  | 'grace';
+  | 'grace'
+  | 'caveat'
+  | 'indie'
+  | 'cedarville'
+  | 'gloria'
+  | 'dancing'
+  | 'satisfy'
+  | 'bengali'
+  | 'hindi';
 
 export type DiagramKind = 'none' | 'pipeline' | 'cycle' | 'layers' | 'compare';
 
@@ -78,6 +86,7 @@ export interface SavedDocument {
   sheetLayout?: SheetLayoutId;
   highlightKeywords?: boolean;
   researchSources?: string[];
+  dnaProfileId?: string;
   // Multi-page payloads
   pages: SheetPage[];
   slides: SlidePage[];

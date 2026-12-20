@@ -1,3 +1,10 @@
+import {
+  drawDnaGlyph,
+  isNonLatinScript,
+  loadDnaGlyphPack,
+  type LoadedDnaGlyphs,
+} from './handwritingDnaRenderer';
+import { loadProfilesSync } from './handwritingDnaStore';
 import { saveBlobAnywhere, saveCanvasAnywhere, savePdfAnywhere } from '../utils/mobileExport';
 import { jsPDF } from 'jspdf';
 import PptxGenJS from 'pptxgenjs';
@@ -48,15 +55,23 @@ export const INK_STYLES: Record<
   },
 };
 
-export const FONT_MAP: Record<HandwritingFontId, { label: string; family: string; scale: number; slantBias: number }> = {
-  shadows: { label: 'Shadows', family: '"Shadows Into Light", cursive', scale: 1.06, slantBias: -0.015 },
-  bad: { label: 'Bad Script', family: '"Bad Script", cursive', scale: 0.98, slantBias: -0.025 },
-  architects: { label: 'Architect', family: '"Architects Daughter", cursive', scale: 0.92, slantBias: 0.008 },
-  reenie: { label: 'Fast Pen', family: '"Reenie Beanie", cursive', scale: 1.42, slantBias: -0.03 },
-  homemade: { label: 'Cursive', family: '"Homemade Apple", cursive', scale: 0.72, slantBias: -0.018 },
-  kalam: { label: 'Kalam Gel', family: '"Kalam", cursive', scale: 1.02, slantBias: -0.01 },
-  patrick: { label: 'Neat Hand', family: '"Patrick Hand", cursive', scale: 1.08, slantBias: 0.005 },
-  grace: { label: 'Casual Pen', family: '"Covered By Your Grace", cursive', scale: 1.18, slantBias: -0.02 },
+export const FONT_MAP: Record<HandwritingFontId, { label: string; family: string; scale: number; slantBias: number; script?: 'latin' | 'bengali' | 'hindi' }> = {
+  caveat: { label: 'Caveat Natural', family: '"Caveat", cursive', scale: 1.22, slantBias: -0.018, script: 'latin' },
+  indie: { label: 'Student Pen', family: '"Indie Flower", cursive', scale: 1.05, slantBias: -0.012, script: 'latin' },
+  patrick: { label: 'Neat Notebook', family: '"Patrick Hand", cursive', scale: 1.08, slantBias: 0.005, script: 'latin' },
+  kalam: { label: 'Kalam Gel', family: '"Kalam", cursive', scale: 1.02, slantBias: -0.01, script: 'latin' },
+  shadows: { label: 'Shadows', family: '"Shadows Into Light", cursive', scale: 1.06, slantBias: -0.015, script: 'latin' },
+  bad: { label: 'Bad Script', family: '"Bad Script", cursive', scale: 0.98, slantBias: -0.025, script: 'latin' },
+  cedarville: { label: 'Real Cursive', family: '"Cedarville Cursive", cursive', scale: 0.96, slantBias: -0.024, script: 'latin' },
+  gloria: { label: 'Casual Ink', family: '"Gloria Hallelujah", cursive', scale: 0.9, slantBias: -0.008, script: 'latin' },
+  dancing: { label: 'Flowing Script', family: '"Dancing Script", cursive', scale: 1.06, slantBias: -0.02, script: 'latin' },
+  satisfy: { label: 'Smooth Cursive', family: '"Satisfy", cursive', scale: 1.04, slantBias: -0.022, script: 'latin' },
+  architects: { label: 'Architect', family: '"Architects Daughter", cursive', scale: 0.92, slantBias: 0.008, script: 'latin' },
+  reenie: { label: 'Fast Pen', family: '"Reenie Beanie", cursive', scale: 1.42, slantBias: -0.03, script: 'latin' },
+  homemade: { label: 'Vintage Cursive', family: '"Homemade Apple", cursive', scale: 0.72, slantBias: -0.018, script: 'latin' },
+  grace: { label: 'Notebook Casual', family: '"Covered By Your Grace", cursive', scale: 1.18, slantBias: -0.02, script: 'latin' },
+  bengali: { label: 'বাংলা (Bengali)', family: '"Hind Siliguri", "Noto Sans Bengali", sans-serif', scale: 0.96, slantBias: 0, script: 'bengali' },
+  hindi: { label: 'हिन्दी (Hindi)', family: '"Noto Sans Devanagari", "Kalam", sans-serif', scale: 0.96, slantBias: 0, script: 'hindi' },
 };
 
 function seededRandom(seed: number): () => number {
@@ -486,8 +501,10 @@ export function renderHandwrittenPageToCanvas(
     | 'photoFeel'
     | 'sheetLayout'
     | 'highlightKeywords'
+    | 'dnaProfileId'
   >,
   diagramImg?: HTMLImageElement | null,
+  dnaPack?: LoadedDnaGlyphs | null,
 ): void {
   canvas.width = A4_WIDTH;
   canvas.height = A4_HEIGHT;
@@ -670,15 +687,42 @@ export function renderHandwrittenPageToCanvas(
     }
 
     let currX = x + startShift;
-    ctx.fillStyle = isHeading ? ink.headingColor : ink.color;
+    const activeDna =
+      dnaPack && dnaPack.profile.language === 'english' && dnaPack.glyphs.size > 0 ? dnaPack : null;
+    const activeColor = activeDna
+      ? activeDna.profile.inkColor || (isHeading ? ink.headingColor : ink.color)
+      : isHeading
+        ? ink.headingColor
+        : ink.color;
+    ctx.fillStyle = activeColor;
 
     for (let i = 0; i < text.length; i++) {
       const ch = text[i];
-      const cw = ctx.measureText(ch).width;
       if (ch === ' ') {
-        currX += cw * (0.9 + rng() * 0.24);
+        const sp = ctx.measureText(' ').width;
+        currX += sp * (0.9 + rng() * 0.24) + (activeDna ? (activeDna.profile.letterSpacing || 0) * 0.5 : 0);
         continue;
       }
+
+      // Use REAL user Handwriting DNA sample glyph when available (never for Bengali/Hindi Unicode!)
+      const dnaImg = activeDna && !isNonLatinScript(ch) ? activeDna.glyphs.get(ch) : undefined;
+      if (dnaImg && activeDna) {
+        currX += drawDnaGlyph(
+          ctx,
+          dnaImg,
+          ch,
+          currX,
+          y,
+          fontPx,
+          activeColor,
+          activeDna.profile,
+          rng,
+          isHeading,
+        );
+        continue;
+      }
+
+      const cw = ctx.measureText(ch).width;
       const progress = (currX - x) / Math.max(1, maxWidth);
       const baselineWave = Math.sin(progress * Math.PI * 2 + rng() * 0.8) * 1.05;
       const charDy = (rng() - 0.5) * 2.0 + baselineWave + progress * lineTilt * 220;
@@ -841,9 +885,15 @@ export async function exportSinglePageImage(
   await ensureHandwritingFontsLoaded(doc.fontId);
   const page = doc.pages[pageIndex];
   if (!page) return;
-  const img = await loadDiagramImage(page.diagramImageUrl);
+  const dnaProfile = doc.dnaProfileId
+    ? loadProfilesSync().find((p) => p.id === doc.dnaProfileId)
+    : undefined;
+  const [img, dnaPack] = await Promise.all([
+    loadDiagramImage(page.diagramImageUrl),
+    dnaProfile ? loadDnaGlyphPack(dnaProfile) : Promise.resolve(null),
+  ]);
   const canvas = document.createElement('canvas');
-  renderHandwrittenPageToCanvas(canvas, page, doc, img);
+  renderHandwrittenPageToCanvas(canvas, page, doc, img, dnaPack);
   const ext = format === 'jpg' ? 'jpg' : 'png';
   await saveCanvasAnywhere(canvas, `${safeFileSlug(doc.title)}-page-${page.pageNumber}.${ext}`, format);
 }
@@ -864,10 +914,14 @@ export async function exportCombinedPdf(doc: SavedDocument): Promise<void> {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const canvas = document.createElement('canvas');
 
+  const dnaProfile = doc.dnaProfileId
+    ? loadProfilesSync().find((p) => p.id === doc.dnaProfileId)
+    : undefined;
+  const dnaPack = dnaProfile ? await loadDnaGlyphPack(dnaProfile) : null;
   for (let i = 0; i < doc.pages.length; i++) {
     if (i > 0) pdf.addPage();
     const img = await loadDiagramImage(doc.pages[i].diagramImageUrl);
-    renderHandwrittenPageToCanvas(canvas, doc.pages[i], doc, img);
+    renderHandwrittenPageToCanvas(canvas, doc.pages[i], doc, img, dnaPack);
     pdf.addImage(canvas.toDataURL('image/jpeg', 0.93), 'JPEG', 0, 0, 210, 297);
   }
   await savePdfAnywhere(pdf, `${safeFileSlug(doc.title)}.pdf`);

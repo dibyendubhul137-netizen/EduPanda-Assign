@@ -12,7 +12,7 @@ const config = {
     androidScheme: 'https',
   },
   android: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: '#faf7f6',
   },
 };
 

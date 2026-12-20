@@ -19,6 +19,7 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
+import type { PlanCode, PlanConfig } from '../../shared/types';
 import {
   estimateHandwrittenPages,
   evaluatePartialQuota,
@@ -50,6 +51,7 @@ import {
   INK_STYLES,
 } from '../services/handwritingRenderer';
 import { analyzeTopic, splitCustomTextIntoPages } from '../services/topicAnalyzer';
+import type { HandwritingDnaProfile } from '../types/handwritingDna';
 import type {
   AISettings,
   BlankSheetTemplateId,
@@ -90,6 +92,10 @@ interface GeneratorScreenProps {
   onUpdateAI: (s: AISettings) => void;
   session: StoredUserSession;
   usage: DailyUsageState;
+  plans?: Record<PlanCode, PlanConfig>;
+  dnaProfiles: HandwritingDnaProfile[];
+  onOpenDnaStudio: () => void;
+  onAuthorizeQuota: (pagesNeeded: number, label: string) => Promise<boolean>;
   onRecordUsage: (pagesCount: number) => void;
   onSaveToLibrary: (doc: SavedDocument) => void;
   onOpenUpgrade: (reason: string) => void;
@@ -120,12 +126,17 @@ export function GeneratorScreen({
   onUpdateAI,
   session,
   usage,
-  onRecordUsage,
+  plans,
+  dnaProfiles,
+  onOpenDnaStudio,
+  onAuthorizeQuota,
+  onRecordUsage: _onRecordUsage,
   onSaveToLibrary,
   onOpenUpgrade,
   onToast,
 }: GeneratorScreenProps) {
   const quota = getEffectiveQuota(session);
+  const maxDocPages = plans?.[session.planCode]?.maxPagesPerDoc ?? (session.planCode === 'ENTRY_100' ? 8 : 12);
   const [pageIdx, setPageIdx] = useState(0);
   const [slideIdx, setSlideIdx] = useState(0);
   const [sourceMode, setSourceMode] = useState<'ai' | 'paste'>('ai');
@@ -217,7 +228,9 @@ export function GeneratorScreen({
       return;
     }
 
-    const pagesToRender = quotaEval.isPartial ? quotaEval.allowedPages : estimatedPages;
+    const pagesToRender = quotaEval.isPartial ? quotaEval.allowedPages : Math.min(estimatedPages, maxDocPages);
+    const authorized = await onAuthorizeQuota(pagesToRender, 'Handwritten Assignment');
+    if (!authorized) return;
     const wantDiagrams = activeDoc.includeDiagrams && quota.allowDiagrams;
 
     setLoading(true);
@@ -242,7 +255,6 @@ export function GeneratorScreen({
         };
         onChangeDoc(next);
         onSaveToLibrary(next);
-        onRecordUsage(sliced.length);
         setPageIdx(0);
         if (all.length > sliced.length) {
           setPartialStopMessage(
@@ -278,7 +290,6 @@ export function GeneratorScreen({
       };
       onChangeDoc(next);
       onSaveToLibrary(next);
-      onRecordUsage(res.pages.length);
       setPageIdx(0);
       if (res.notice) setNotice(res.notice);
       else if (res.analysisNote) setNotice(res.analysisNote);
@@ -299,10 +310,8 @@ export function GeneratorScreen({
 
   const handleRegenPage = async () => {
     if (!currentPage) return;
-    if (evaluatePartialQuota(session, usage, 1).isExhausted) {
-      onOpenUpgrade('Daily limit quota reached / Upgrade required');
-      return;
-    }
+    const ok = await onAuthorizeQuota(1, 'Regenerate Page');
+    if (!ok) return;
     setRegenLoading(true);
     try {
       const res = await regenerateSinglePage(
@@ -324,10 +333,8 @@ export function GeneratorScreen({
   };
 
   const handleGenerateSlides = async () => {
-    if (evaluatePartialQuota(session, usage, 1).isExhausted) {
-      onOpenUpgrade('Daily limit quota reached / Upgrade required');
-      return;
-    }
+    const authorized = await onAuthorizeQuota(1, 'PPT Presentation');
+    if (!authorized) return;
     setLoading(true);
     try {
       const res = await generatePresentationSlides(
@@ -348,7 +355,6 @@ export function GeneratorScreen({
       };
       onChangeDoc(next);
       onSaveToLibrary(next);
-      onRecordUsage(1);
       setSlideIdx(0);
       if (res.notice) setNotice(res.notice);
       onToast(`Built ${res.slides.length} logo-free slides!`);
@@ -605,16 +611,16 @@ export function GeneratorScreen({
                 {/* Live Topic Estimator */}
                 <div className="rounded-2xl bg-red-50/70 border border-red-100 p-3 space-y-1.5">
                   <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-semibold text-slate-600">Target: <strong>{requestedPages}</strong> • Domain: <strong className="text-[#b91c1c]">{liveAnalysis.domainLabel}</strong></span>
-                    <span className="font-bold text-[#7f1d1d]">Est: {estimatedPages} pg</span>
+                    <span className="font-semibold text-slate-600">Target: <strong>{Math.min(requestedPages, maxDocPages)}</strong> (Max {maxDocPages}) • <strong className="text-[#b91c1c]">{liveAnalysis.domainLabel}</strong></span>
+                    <span className="font-bold text-[#7f1d1d]">Est: {Math.min(estimatedPages, maxDocPages)} pg</span>
                   </div>
                   <input
                     type="range"
                     min={1}
-                    max={12}
-                    value={requestedPages}
+                    max={Math.min(12, maxDocPages)}
+                    value={Math.min(requestedPages, maxDocPages)}
                     onChange={(e) => {
-                      setRequestedPages(Number(e.target.value));
+                      setRequestedPages(Math.min(maxDocPages, Number(e.target.value)));
                       setPartialStopMessage(null);
                     }}
                     className="w-full accent-[#dc2626]"
@@ -641,25 +647,72 @@ export function GeneratorScreen({
               </div>
             )}
 
-            {/* 8 Real Human Handwriting Fonts */}
-            <div>
-              <div className="text-[11px] font-semibold text-slate-500 mb-1.5">
-                Real Handwriting Font ({FONT_MAP[activeDoc.fontId]?.label || 'Shadows'})
+            {/* Handwriting DNA Profile Selector */}
+            <div className="rounded-2xl bg-stone-50 border border-stone-200/80 p-2.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-[#5c1118]">Handwriting Source</span>
+                <button
+                  type="button"
+                  onClick={onOpenDnaStudio}
+                  className="text-[11px] font-bold text-[#dc2626] cursor-pointer"
+                >
+                  Manage DNA ({dnaProfiles.length})
+                </button>
               </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {(Object.keys(FONT_MAP) as HandwritingFontId[]).map((fid) => (
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+                <button
+                  type="button"
+                  onClick={() => updateDoc({ dnaProfileId: undefined })}
+                  className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                    !activeDoc.dnaProfileId ? 'bg-[#7f1d1d] text-white' : 'bg-white text-slate-600 border border-stone-200'
+                  }`}
+                >
+                  Built-in Fonts
+                </button>
+                {dnaProfiles.map((dp) => (
                   <button
-                    key={fid}
-                    onClick={() => updateDoc({ fontId: fid })}
-                    className={`py-2 px-1 rounded-xl border text-[13px] cursor-pointer truncate hw-${fid} ${
-                      activeDoc.fontId === fid
-                        ? 'border-[#dc2626] bg-red-50 text-[#991b1b] font-bold'
-                        : 'border-red-100 bg-white text-slate-700'
+                    key={dp.id}
+                    type="button"
+                    onClick={() => updateDoc({ dnaProfileId: dp.id })}
+                    className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                      activeDoc.dnaProfileId === dp.id
+                        ? 'bg-gradient-to-r from-[#dc2626] to-[#991b1b] text-white'
+                        : 'bg-white text-[#5c1118] border border-red-100'
                     }`}
                   >
-                    {FONT_MAP[fid].label}
+                    DNA: {dp.name} ({dp.coveragePct}%)
                   </button>
                 ))}
+              </div>
+            </div>
+
+            {/* Authentic Human Handwriting Fonts (Latin + separate Indic) */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-semibold text-slate-500">
+                Handwriting Font ({FONT_MAP[activeDoc.fontId]?.label || 'Caveat Natural'})
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 max-h-48 overflow-y-auto modal-scroll pr-0.5">
+                {(Object.keys(FONT_MAP) as HandwritingFontId[]).map((fid) => {
+                  const meta = FONT_MAP[fid];
+                  return (
+                    <button
+                      key={fid}
+                      onClick={() => updateDoc({ fontId: fid })}
+                      className={`py-2 px-2 rounded-xl border text-left cursor-pointer transition-colors ${
+                        activeDoc.fontId === fid
+                          ? 'border-[#991b1b] bg-red-50 text-[#5c1118]'
+                          : 'border-stone-200 bg-white text-slate-700'
+                      }`}
+                    >
+                      <div style={{ fontFamily: meta.family }} className="text-[14px] leading-tight truncate">
+                        {meta.script === 'bengali' ? 'বাংলা নোটস' : meta.script === 'hindi' ? 'हिन्दी नोट्स' : 'Student Note'}
+                      </div>
+                      <div className="text-[9.5px] font-sans font-semibold text-slate-500 truncate mt-0.5">
+                        {meta.label}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -1123,7 +1176,14 @@ export function GeneratorScreen({
             </div>
             {activeDoc.blankTemplate !== 'cover-page' && (
               <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => runExport('blank-pdf', () => exportBlankSheetPdf(activeDoc.blankTemplate === 'index-page' ? 'blank-a4' : activeDoc.blankTemplate, activeDoc.blankTemplate))} className="py-2.5 rounded-2xl bg-[#dc2626] text-white text-[13px] font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                <button
+                  onClick={async () => {
+                    const ok = await onAuthorizeQuota(1, 'Blank Sheet PDF');
+                    if (!ok) return;
+                    void runExport('blank-pdf', () => exportBlankSheetPdf(activeDoc.blankTemplate === 'index-page' ? 'blank-a4' : activeDoc.blankTemplate, activeDoc.blankTemplate));
+                  }}
+                  className="py-2.5 rounded-2xl bg-[#dc2626] text-white text-[13px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
                   <FileDown className="w-4 h-4" /> Vector PDF
                 </button>
                 <button onClick={() => window.print()} className="py-2.5 rounded-2xl bg-white border border-red-100 text-[#7f1d1d] text-[13px] font-bold flex items-center justify-center gap-1.5 cursor-pointer">
@@ -1141,6 +1201,7 @@ export function GeneratorScreen({
               defaultCourse={fullLevelLabel}
               defaultRoll={studentDefaults.rollNo}
               chapters={activeDoc.pages.map((p) => ({ title: p.heading, body: p.body }))}
+              onAuthorizeQuota={onAuthorizeQuota}
               onToast={onToast}
             />
           ) : (
