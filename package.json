@@ -1,0 +1,42 @@
+{
+  "name": "edupanda-assign",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "sync:logo": "node -e \"const fs=require('fs'); if(fs.existsSync('assets/logo.png')){for(const d of ['public/assets','admin-app/public/assets']){fs.mkdirSync(d,{recursive:true}); fs.copyFileSync('assets/logo.png',d+'/logo.png');} console.log('Synced assets/logo.png to both apps');}\"",
+    "cap:add:android": "npx cap add android",
+    "cap:sync": "npm run sync:logo && npm run build && npx cap sync android",
+    "cap:open:android": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "docx": "^9.18.0",
+    "file-saver": "^2.0.5",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^1.94.0",
+    "pptxgenjs": "^4.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/file-saver": "^2.0.7",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.97.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3"
+  }
+}

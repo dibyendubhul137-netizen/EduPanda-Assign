@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Access Requests submitted by User App (EduPanda Assign)
+    // Owner Admin App approves/rejects/blocks/upgrades these records.
+    match /accessRequests/{requestId} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
+
+    // Single-device Access Keys generated in EduPanda Admin
+    match /accessKeys/{keyCode} {
+      allow read, create, update, delete: if true;
+    }
+
+    // Dynamic daily limits config
+    match /config/{docId} {
+      allow read, write: if true;
+    }
+  }
+}

@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+
+:root {
+  --bg-top: #fff1f2;
+  --bg-mid: #ffffff;
+  --bg-bottom: #fef2f2;
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-bg-strong: rgba(255, 255, 255, 0.92);
+  --glass-border: rgba(220, 38, 38, 0.16);
+  --glass-shadow: 0 10px 30px rgba(185, 28, 28, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+
+  --brand-red: #dc2626;
+  --brand-red-dark: #b91c1c;
+  --brand-ruby: #7f1d1d;
+  --brand-red-soft: rgba(220, 38, 38, 0.1);
+  --ink: #111827;
+  --ink-secondary: #4b5563;
+  --ink-muted: #6b7280;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  background:
+    radial-gradient(900px 520px at 12% -8%, rgba(239, 68, 68, 0.16), transparent 60%),
+    radial-gradient(640px 440px at 96% 10%, rgba(248, 113, 113, 0.14), transparent 60%),
+    radial-gradient(500px 360px at 85% 96%, rgba(220, 38, 38, 0.09), transparent 62%),
+    linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 48%, var(--bg-bottom) 100%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-strong {
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid rgba(220, 38, 38, 0.18);
+  box-shadow: 0 14px 36px rgba(153, 27, 27, 0.11);
+}
+
+.glass-pill {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(220, 38, 38, 0.18);
+}
+
+/* Authentic Human Handwriting Fonts */
+.hw-shadows { font-family: "Shadows Into Light", cursive; }
+.hw-reenie { font-family: "Reenie Beanie", cursive; }
+.hw-bad { font-family: "Bad Script", cursive; }
+.hw-architects { font-family: "Architects Daughter", cursive; }
+.hw-homemade { font-family: "Homemade Apple", cursive; }
+.hw-kalam { font-family: "Kalam", cursive; }
+.hw-patrick { font-family: "Patrick Hand", cursive; }
+.hw-grace { font-family: "Covered By Your Grace", cursive; }
+
+/* Safe-area spacing for Android 15/16 edge-to-edge */
+.pt-safe-top {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+@media (max-width: 640px) {
+  .pt-safe-top {
+    padding-top: max(2.25rem, env(safe-area-inset-top));
+  }
+}
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(220, 38, 38, 0.22); border-radius: 9999px; }
+@media (max-width: 640px) {
+  ::-webkit-scrollbar { width: 0px; height: 0px; }
+  html, body { scrollbar-width: none; -ms-overflow-style: none; }
+}
+
+/* Hide scrollbars on horizontal chip rows for crisp native feel */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes splashPop {
+  0% { opacity: 0; transform: scale(0.84) translateY(10px); }
+  65% { opacity: 1; transform: scale(1.03) translateY(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes splashShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
+}
+@keyframes floatSoft {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes viewIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-splash-pop { animation: splashPop 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-float-soft { animation: floatSoft 3.2s ease-in-out infinite; }
+.animate-shimmer { animation: splashShimmer 1.35s ease-in-out infinite; }
+.animate-view-in { animation: viewIn 0.26s ease-out both; }
+
+/* STRICT LOGO-FREE PRINT OUTPUT */
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  body { background: #ffffff !important; }
+  .no-print { display: none !important; }
+  .print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    width: 210mm !important;
+    margin: 0 !important;
+    page-break-after: always;
+  }
+}

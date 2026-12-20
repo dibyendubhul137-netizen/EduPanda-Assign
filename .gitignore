@@ -1,0 +1,46 @@
+# Private Admin App, live Firebase config, local demo DB, backups & signing keys
+admin-app/
+shared/firebaseConfig.js
+shared/.local-demo-db.json
+backups/
+keystores/
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+!.env.example
+
+# Android / Gradle generated artifacts
+**/.gradle/
+**/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+local.properties
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
